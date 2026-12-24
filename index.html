@@ -1,0 +1,424 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Garage Wars • Angell Labs</title>
+<style>
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    background: #101116;
+    color: #f8f8fb;
+    font: 16px/1.48 -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    --a: #ff9761;
+    --b: #c1b1ff
+}
+
+main {
+    max-width: 1100px;
+    width: 93%;
+    margin: 28px auto
+}
+
+h1,
+h2,
+h3,
+p {
+    margin: 0 0 12px
+}
+
+h1 {
+    font-size: clamp(38px, 6vw, 68px);
+    line-height: 1;
+    letter-spacing: -.06em
+}
+
+h2 {
+    letter-spacing: -.04em
+}
+
+p,
+small,
+footer {
+    color: #b9bcca
+}
+
+header,
+footer,
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px
+}
+
+header,
+footer,
+.tag {
+    font: 12px/1.6 ui-monospace, monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase
+}
+
+header {
+    color: var(--a);
+    margin-bottom: 26px
+}
+
+footer {
+    margin: 24px auto;
+    text-transform: none;
+    letter-spacing: 0
+}
+
+a {
+    color: inherit
+}
+
+button,
+select,
+input,
+textarea {
+    font: inherit;
+    color: inherit;
+    border: 1px solid #414451;
+    background: #252833;
+    border-radius: 10px;
+    padding: 11px;
+    max-width: 100%;
+    min-width: 0
+}
+
+button {
+    cursor: pointer;
+    font-weight: 650
+}
+
+button:hover {
+    border-color: var(--a)
+}
+
+button:disabled {
+    opacity: .45;
+    cursor: default
+}
+
+.hot {
+    background: var(--a);
+    color: #11141a;
+    border-color: transparent
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    font-weight: 550;
+    margin: 14px 0
+}
+
+label input,
+label select,
+textarea {
+    display: block;
+    width: 100%;
+    margin-top: 6px
+}
+
+input[type=range] {
+    padding: 0;
+    accent-color: var(--a)
+}
+
+output {
+    float: right;
+    color: var(--a)
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1.7fr;
+    gap: 16px;
+    margin: 22px 0
+}
+
+.panel {
+    min-width: 0;
+    background: #1a1c24;
+    border: 1px solid #30323d;
+    padding: clamp(14px, 2vw, 24px);
+    border-radius: 20px
+}
+
+.metrics {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 16px 0
+}
+
+.metrics div {
+    flex: 1;
+    background: #101218;
+    border-radius: 12px;
+    padding: 14px;
+    min-width: 116px
+}
+
+.metrics b {
+    display: block;
+    font-size: clamp(21px, 3vw, 34px);
+    letter-spacing: -1px;
+    color: var(--a)
+}
+
+.bar {
+    height: 12px;
+    background: #393b49;
+    border-radius: 9px;
+    overflow: hidden;
+    margin: 9px 0 17px
+}
+
+.bar i {
+    display: block;
+    height: 100%;
+    background: var(--a)
+}
+
+svg,
+canvas {
+    width: 100%;
+    display: block
+}
+
+summary {
+    cursor: pointer;
+    margin: 14px 0;
+    color: var(--a)
+}
+
+.tag {
+    color: var(--a)
+}
+
+.big {
+    font-size: clamp(32px, 5vw, 60px);
+    font-weight: 750;
+    letter-spacing: -.045em
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 14px
+}
+
+td,
+th {
+    padding: 8px;
+    border-bottom: 1px solid #393b47;
+    text-align: left
+}
+
+button:focus-visible {
+    outline: 3px solid white
+}
+
+@media(max-width:720px) {
+    .grid {
+        grid-template-columns: 1fr
+    }
+
+    main {
+        margin: 14px auto
+    }
+
+    .metrics div {
+        padding: 10px;
+        min-width: 85px
+    }
+
+    header {
+        margin-bottom: 16px
+    }
+}
+</style>
+<main><header><b>◩ &nbsp; Angell Labs</b><span>Motorsport</span></header><h1>Garage Wars</h1><p>Tune a street car, optimize a budget build and race your rival over a quarter mile.</p><div id="root"></div><footer>Built by Austin Angell · Runs locally <a href="https://www.caranddriver.com/reviews/comparison-test/a40642318/2022-toyota-gr86-vs-2022-mazda-mx-5-compared/">Power and weight · Car and Driver ↗</a></footer></main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id),
+    root = $('root'),
+    val = id => $(id).value,
+    num = id => +val(id),
+    put = (id, s) => $(id).innerHTML = s;
+const btn = (id, t, c = '') => '<button class="' + c + '" id="' + id + '">' + t + '</button>';
+const select = (id, t, list, d) => '<label>' + t + '<select id="' + id + '">' + list.map(x => '<option ' + (x === d ? 'selected' : '') + '>' + x + '</option>').join('') + '</select></label>';
+const range = (id, t, a, b, v, s = 1) => '<label>' + t + '<output>' + v + '</output><input id="' + id + '" type="range" min="' + a + '" max="' + b + '" value="' + v + '" step="' + s + '" oninput="this.previousElementSibling.value=this.value"></label>';
+const metrics = list => '<div class="metrics">' + list.map(([k, v]) => '<div><small>' + k + '</small><b>' + v + '</b></div>').join('') + '</div>';
+const grid = (a, b) => '<div class="grid"><div class="panel">' + a + '</div><div class="panel">' + b + '</div></div>';
+const bar = x => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, x)) + '%"></i></div>';
+const money = x => '$' + Math.round(x).toLocaleString('en-US'),
+    pct = x => (100 * x).toFixed(1) + '%';
+
+function plot(lines) {
+    const all = lines.flat(),
+        lo = Math.min(...all),
+        hi = Math.max(...all);
+    return '<svg viewBox="0 0 500 180" role="img" aria-label="Trend chart">' + [20, 65, 110, 155].map(y => '<path d="M0 ' + y + 'H500" stroke="#363845"/>').join('') + lines.map((l, k) => '<polyline stroke="' + (k ? '#c1b1ff' : 'var(--a)') + '" stroke-width="3" fill="none" points="' + l.map((v, i) => [5 + i * 490 / Math.max(1, l.length - 1), 155 - 135 * (v - lo) / (hi - lo || 1)]).join(' ') + '"/>').join('') + '</svg>'
+}
+const save = (k, v) => {
+        try {
+            localStorage.setItem(k, JSON.stringify(v));
+            return true
+        } catch {
+            return false
+        }
+    },
+    load = (k, d) => {
+        try {
+            return JSON.parse(localStorage.getItem(k)) ?? d
+        } catch {
+            return d
+        }
+    };
+const cars = {
+    'MX-5 Club': [181, 2346, 27000],
+    'GR86 Premium': [228, 2848, 31000]
+};
+root.innerHTML = grid(select('car', '2022 chassis', Object.keys(cars)) + range('cap', 'Build budget · credits', 30000, 65000, 42000, 1000) + range('hp', 'Added horsepower', 0, 200, 40, 10) + range('mass', 'Weight removed · lb', 0, 300, 50, 25) + select('tires', 'Tires', ['Street', 'Sport', 'Drag']) + range('gear', 'Final drive × 100', 75, 125, 100, 5) + '<div id="cost"></div><div class="row">' + btn('go', 'Race ¼ mile', 'hot') + btn('auto', 'Optimize') + '</div>', '<div id="read"></div><canvas id="track" width="820" height="405"></canvas><div id="result"></div><small>Orange is your build. Purple is the other car in stock form. Costs are fictional. A simplified traction and power model ignores wind, road grade and driver variation.</small>');
+const rival = c => Object.keys(cars).find(x => x !== c);
+
+function run(c, h, m, t, g, log = false) {
+    const [power, lb, base] = cars[c], kg = (lb - m) * .453592, price = base + h * 70 + m * 14 + t * 1800, frames = [];
+    let x = 0,
+        v = 0,
+        time = 0,
+        shift = 0,
+        gear = 1;
+    while (x < 402.336 && time < 35) {
+        if (v > gear * 15 / (g / 100) && gear < 6) {
+            gear++;
+            shift = .18
+        }
+        const push = shift > 0 ? 0 : Math.min(kg * (6.4 + t * 1.25) * g / 100, (power + h) * 630 / Math.max(1, v));
+        v += .02 * (push - .39 * v * v - .014 * kg * 9.81) / kg;
+        x += v * .02;
+        shift -= .02;
+        time += .02;
+        if (log) frames.push(x)
+    }
+    return {
+        price,
+        time,
+        frames
+    }
+}
+let frame, car, opp;
+const ctx = $('track').getContext('2d');
+
+function paint(i) {
+    ctx.fillStyle = '#241e31';
+    ctx.fillRect(0, 0, 820, 405);
+    ctx.fillStyle = '#ff9264';
+    ctx.beginPath();
+    ctx.arc(568, 117, 83, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = '#453457';
+    for (let j = 0; j < 42; j++) {
+        let h = 30 + Math.sin(j * 32) * 23;
+        ctx.fillRect(j * 20, 132 - h, 19, h)
+    }
+    ctx.fillStyle = '#11121a';
+    ctx.fillRect(0, 132, 820, 273);
+    ctx.fillStyle = '#737080';
+    for (let j = 0; j < 820; j += 44) ctx.fillRect(j, 263, 26, 3);
+    for (let j = 0; j < 26; j++) {
+        ctx.fillStyle = j % 2 ? 'white' : '#444';
+        ctx.fillRect(775, 134 + j * 10, 10, 10)
+    };
+    [car, opp].forEach((a, k) => {
+        const x = 8 + 670 * Math.min(1, (i < 0 ? 0 : a.frames[i] ?? 403) / 402.336),
+            y = 215 + k * 130;
+        ctx.fillStyle = k ? '#ba9dff' : '#ff8657';
+        ctx.beginPath();
+        [
+            [0, 0],
+            [0, -22],
+            [20, -25],
+            [34, -44],
+            [64, -44],
+            [82, -24],
+            [100, -18],
+            [100, 0]
+        ].forEach(([u, v]) => ctx.lineTo(x + u, y + v));
+        ctx.fill();
+        ctx.fillStyle = '#282842';
+        ctx.fillRect(x + 37, y - 39, 25, 13);
+        for (let u of [20, 80]) {
+            ctx.beginPath();
+            ctx.arc(x + u, y, 11, 0, 7);
+            ctx.fillStyle = '#818398';
+            ctx.fill()
+        }
+    })
+}
+
+function update() {
+    cancelAnimationFrame(frame);
+    let c = val('car');
+    car = run(c, num('hp'), num('mass'), $('tires').selectedIndex, num('gear'), true);
+    opp = run(rival(c), 0, 0, 0, 100, true);
+    $('go').disabled = car.price > num('cap');
+    put('cost', '<p>' + money(car.price) + ' credits · ' + ($('go').disabled ? 'Over budget' : money(num('cap') - car.price) + ' left') + '</p>');
+    put('read', '<h2>' + c + ' vs ' + rival(c) + '</h2>' + metrics([
+        ['Power', cars[c][0] + num('hp') + ' hp'],
+        ['Mass', cars[c][1] - num('mass') + ' lb'],
+        ['hp / 1k credits', ((cars[c][0] + num('hp')) * 1000 / car.price).toFixed(1)]
+    ]));
+    put('result', '<p>Ready on the line · 4× playback</p>');
+    paint(-1)
+}
+$('auto').onclick = () => {
+    let best = Infinity,
+        setup;
+    for (let h = 0; h <= 200; h += 10)
+        for (let m = 0; m <= 300; m += 25)
+            for (let t = 0; t < 3; t++)
+                for (let g = 75; g <= 125; g += 5) {
+                    const a = run(val('car'), h, m, t, g);
+                    if (a.price <= num('cap') && a.time < best) {
+                        best = a.time;
+                        setup = [h, m, t, g]
+                    }
+                }
+    if (!setup) {
+        put('result', 'Budget below chassis price.');
+        return
+    };
+    ['hp', 'mass', 'tires', 'gear'].forEach((key, i) => {
+        if (i === 2) $('tires').selectedIndex = setup[i];
+        else {
+            $(key).value = setup[i];
+            $(key).previousElementSibling.value = setup[i]
+        }
+    });
+    update()
+};
+$('go').onclick = () => {
+    $('go').disabled = true;
+    let start = performance.now();
+
+    function animate(t) {
+        let i = Math.floor((t - start) / 5);
+        paint(i);
+        if (i < Math.max(car.frames.length, opp.frames.length)) frame = requestAnimationFrame(animate);
+        else {
+            $('go').disabled = false;
+            put('result', '<h2>' + (car.time === opp.time ? 'Tie' : car.time < opp.time ? 'You win' : 'Rival wins') + ' · ' + car.time.toFixed(2) + 's vs ' + opp.time.toFixed(2) + 's</h2>')
+        }
+    }
+    frame = requestAnimationFrame(animate)
+};
+root.oninput = update;
+update()
+</script></html>
