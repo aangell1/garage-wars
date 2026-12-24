@@ -1,5 +1,7 @@
 # Garage Wars
 
+[Launch Garage Wars ↗](https://aangell1.github.io/angell-labs/#garage-wars)
+
 Tune a street car, optimize a budget build and race your rival over a quarter mile.
 
 Open index.html in a recent browser. No install, server or network access is required.
