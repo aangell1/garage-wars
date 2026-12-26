@@ -281,11 +281,11 @@ const save = (k, v) => {
             return d
         }
     };
+// ENGINE START
 const cars = {
     'MX-5 Club': [181, 2346, 27000],
     'GR86 Premium': [228, 2848, 31000]
 };
-root.innerHTML = grid(select('car', '2022 chassis', Object.keys(cars)) + range('cap', 'Build budget · credits', 30000, 65000, 42000, 1000) + range('hp', 'Added horsepower', 0, 200, 40, 10) + range('mass', 'Weight removed · lb', 0, 300, 50, 25) + select('tires', 'Tires', ['Street', 'Sport', 'Drag']) + range('gear', 'Final drive × 100', 75, 125, 100, 5) + '<div id="cost"></div><div class="row">' + btn('go', 'Race ¼ mile', 'hot') + btn('auto', 'Optimize') + '</div>', '<div id="read"></div><canvas id="track" width="820" height="405"></canvas><div id="result"></div><small>Orange is your build. Purple is the other car in stock form. Costs are fictional. A simplified traction and power model ignores wind, road grade and driver variation.</small>');
 const rival = c => Object.keys(cars).find(x => x !== c);
 
 function run(c, h, m, t, g, log = false) {
@@ -313,6 +313,37 @@ function run(c, h, m, t, g, log = false) {
         frames
     }
 }
+
+// One pass over the discrete design space. Keep only the fastest time per cost,
+// then discard every build dominated by a cheaper one.
+function frontier(chassis) {
+    const bestAtCost = new Map();
+    for (let h=0;h<=200;h+=10)
+        for(let m=0;m<=300;m+=25)
+            for(let t=0;t<3;t++)
+                for(let g=75;g<=125;g+=5) {
+                    const {price,time}=run(chassis,h,m,t,g);
+                    if (!bestAtCost.has(price)||time<bestAtCost.get(price).time)
+                        bestAtCost.set(price,{price,time,setup:[h,m,t,g]});
+                }
+    const best=[];
+    for (const build of [...bestAtCost.values()].sort((a,b)=>a.price-b.price))
+        if(!best.length||build.time<best.at(-1).time) best.push(build);
+    return best;
+}
+
+function affordable(curve,budget) {
+    let low=0,high=curve.length;
+    while (low<high) {
+        const mid=(low+high)>>>1;
+        if(curve[mid].price<=budget) low=mid+1;
+        else high=mid;
+    }
+    return curve[low-1];
+}
+// ENGINE END
+const cache=new Map();
+root.innerHTML = grid(select('car', '2022 chassis', Object.keys(cars)) + range('cap', 'Build budget · credits', 30000, 65000, 42000, 1000) + range('hp', 'Added horsepower', 0, 200, 40, 10) + range('mass', 'Weight removed · lb', 0, 300, 50, 25) + select('tires', 'Tires', ['Street', 'Sport', 'Drag']) + range('gear', 'Final drive × 100', 75, 125, 100, 5) + '<div id="cost"></div><div class="row">' + btn('go', 'Race ¼ mile', 'hot') + btn('auto', 'Optimize') + '</div>', '<div id="read"></div><canvas id="track" width="820" height="405"></canvas><div id="result"></div><div id="curve"></div><small>Orange is your build. Purple is the other car in stock form. Costs are fictional. A simplified traction and power model ignores wind, road grade and driver variation.</small>');
 let frame, car, opp;
 const ctx = $('track').getContext('2d');
 
@@ -376,33 +407,32 @@ function update() {
         ['hp / 1k credits', ((cars[c][0] + num('hp')) * 1000 / car.price).toFixed(1)]
     ]));
     put('result', '<p>Ready on the line · 4× playback</p>');
+    put('curve','');
     paint(-1)
 }
 $('auto').onclick = () => {
-    let best = Infinity,
-        setup;
-    for (let h = 0; h <= 200; h += 10)
-        for (let m = 0; m <= 300; m += 25)
-            for (let t = 0; t < 3; t++)
-                for (let g = 75; g <= 125; g += 5) {
-                    const a = run(val('car'), h, m, t, g);
-                    if (a.price <= num('cap') && a.time < best) {
-                        best = a.time;
-                        setup = [h, m, t, g]
-                    }
-                }
-    if (!setup) {
-        put('result', 'Budget below chassis price.');
-        return
-    };
-    ['hp', 'mass', 'tires', 'gear'].forEach((key, i) => {
-        if (i === 2) $('tires').selectedIndex = setup[i];
-        else {
-            $(key).value = setup[i];
-            $(key).previousElementSibling.value = setup[i]
-        }
+    const c=val('car'),cap=num('cap'),baseline=car.time;
+    if(!cache.has(c)) cache.set(c,frontier(c));
+    const curve=cache.get(c),best=affordable(curve,cap);
+    if (!best) {put('result','Budget below chassis price.');return}
+    ['hp','mass','tires','gear'].forEach((id,i)=>{
+        if(i===2) $('tires').selectedIndex=best.setup[i];
+        else $(id).previousElementSibling.value=$(id).value=best.setup[i];
     });
-    update()
+    update();
+    const next=curve[curve.indexOf(best)+1];
+    const min=curve[0],max=curve.at(-1);
+    const coords=b=>[12+470*(b.price-min.price)/(max.price-min.price),
+                       15+120*(b.time-max.time)/(min.time-max.time)];
+    const [x,y]=coords(best);
+    put('curve','<h3>Fastest build at each price</h3><p>9,009 setups → '+curve.length+
+        ' trade-offs. Your selected build is marked in white.</p>'+
+        '<svg viewBox="0 0 500 165" role="img" aria-label="Best quarter mile time by build cost">'+
+        '<polyline stroke="var(--a)" stroke-width="3" fill="none" points="'+curve.map(coords).join(' ')+'"/>'+
+        '<circle fill="white" r="6" cx="'+x+'" cy="'+y+'"/>'+
+        '<g fill="white" font-size="14"><text x="10" y="160">'+money(min.price)+'</text><text x="485" text-anchor="end" y="160">'+money(max.price)+'</text></g></svg>'+
+        metrics([['Before',baseline.toFixed(2)+'s'],['Optimized',best.time.toFixed(2)+'s'],['Unspent',money(cap-best.price)]])+
+        '<p>'+(next?'Another '+money(next.price-cap)+' in budget saves '+(best.time-next.time).toFixed(2)+'s.':'This chassis has reached its fastest available time.')+'</p>');
 };
 $('go').onclick = () => {
     $('go').disabled = true;
