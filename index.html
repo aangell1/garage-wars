@@ -341,9 +341,29 @@ function affordable(curve,budget) {
     }
     return curve[low-1];
 }
+// First time at or past a checkpoint. Interpolate only for the telemetry table.
+// The race and the budget optimizer still use whole simulation ticks.
+function crossing(frames,meters){
+    if(!Number.isFinite(meters)||meters<0||meters>frames.at(-1)||!frames.length)
+        throw new RangeError('Checkpoint outside the recorded run');
+    let lo=0,hi=frames.length-1;
+    while(lo<hi){
+        const mid=(lo+hi)>>>1;
+        if(frames[mid]<meters)lo=mid+1;
+        else hi=mid;
+    }
+    const previous=lo===0?0:frames[lo-1];
+    return .02*(lo+(meters-previous)/(frames[lo]-previous));
+}
+function telemetry(frames,tick){
+    if(tick<=0)return {meters:0,mph:0};
+    const i=Math.min(frames.length,tick)-1;
+    const meters=frames[i];
+    return {meters,mph:(meters-(frames[i-1]||0))/.02*2.236936};
+}
 // ENGINE END
 const cache=new Map();
-root.innerHTML = grid(select('car', '2022 chassis', Object.keys(cars)) + range('cap', 'Build budget · credits', 30000, 65000, 42000, 1000) + range('hp', 'Added horsepower', 0, 200, 40, 10) + range('mass', 'Weight removed · lb', 0, 300, 50, 25) + select('tires', 'Tires', ['Street', 'Sport', 'Drag']) + range('gear', 'Final drive × 100', 75, 125, 100, 5) + '<div id="cost"></div><div class="row">' + btn('go', 'Race ¼ mile', 'hot') + btn('auto', 'Optimize') + '</div>', '<div id="read"></div><canvas id="track" width="820" height="405"></canvas><div id="result"></div><div id="curve"></div><small>Orange is your build. Purple is the other car in stock form. Costs are fictional. A simplified traction and power model ignores wind, road grade and driver variation.</small>');
+root.innerHTML = grid(select('car', '2022 chassis', Object.keys(cars)) + range('cap', 'Build budget · credits', 30000, 65000, 42000, 1000) + range('hp', 'Added horsepower', 0, 200, 40, 10) + range('mass', 'Weight removed · lb', 0, 300, 50, 25) + select('tires', 'Tires', ['Street', 'Sport', 'Drag']) + range('gear', 'Final drive × 100', 75, 125, 100, 5) + '<div id="cost"></div><div class="row">' + btn('go', 'Race ¼ mile', 'hot') + btn('auto', 'Optimize') + '</div>', '<div id="read"></div><canvas id="track" width="820" height="405"></canvas><div id="result"></div><div id="replay"></div><div id="curve"></div><small>Orange is your build. Purple is the other car in stock form. Costs are fictional. A simplified traction and power model ignores wind, road grade and driver variation.</small>');
 let frame, car, opp;
 const ctx = $('track').getContext('2d');
 
@@ -407,6 +427,7 @@ function update() {
         ['hp / 1k credits', ((cars[c][0] + num('hp')) * 1000 / car.price).toFixed(1)]
     ]));
     put('result', '<p>Ready on the line · 4× playback</p>');
+    put('replay','');
     put('curve','');
     paint(-1)
 }
@@ -434,7 +455,41 @@ $('auto').onclick = () => {
         metrics([['Before',baseline.toFixed(2)+'s'],['Optimized',best.time.toFixed(2)+'s'],['Unspent',money(cap-best.price)]])+
         '<p>'+(next?'Another '+money(next.price-cap)+' in budget saves '+(best.time-next.time).toFixed(2)+'s.':'This chassis has reached its fastest available time.')+'</p>');
 };
+function finishReplay(){
+    const laps=Math.max(car.frames.length,opp.frames.length);
+    const splits=[60,330,660,1000,1320].map(ft=>{
+        const t=crossing(car.frames,ft*.3048),other=crossing(opp.frames,ft*.3048);
+        return '<tr><td>'+ft+' ft</td><td>'+t.toFixed(3)+'</td><td>'+other.toFixed(3)+
+            '</td><td style="color:'+(t<=other?'#8df4c3':'#ffa077')+'">'+
+            (t>other?'+':'')+(t-other).toFixed(3)+'</td></tr>';
+    }).join('');
+    put('replay','<div class="row"><h3>Race replay</h3><span id="clock"></span></div>'+
+        '<input style="width:100%" aria-label="Race replay time" type="range" id="scrub" min="0" max="'+laps+'" value="'+laps+'">'+
+        '<div id="live"></div><svg viewBox="0 0 500 178" id="speed" aria-label="Speed in miles per hour versus elapsed time"></svg>'+
+        '<p>Orange · your speed &nbsp; Purple · rival speed</p>'+
+        '<table><tr><th>Split</th><th>You</th><th>Rival</th><th>Gap</th></tr>'+splits+'</table>'+
+        '<small>Seconds from launch. Negative gaps mean you led. Splits interpolate between steps. Race results use the first 20 ms step past the line. Each car freezes at its finish.</small>');
+    const trace=(frames,color)=>{
+        const points=frames.map((_,i)=>[30+456*(i+1)/laps,150-telemetry(frames,i+1).mph]);
+        return '<polyline fill="none" stroke="'+color+'" stroke-width="2.5" points="'+points.join(' ')+'"/>';
+    };
+    put('speed',[0,50,100].map(v=>'<text fill="#bbb" x="0" y="'+(154-v)+'" font-size="13">'+v+'</text><path stroke="#474452" d="M30 '+(150-v)+'h456"/>').join('')+
+        trace(opp.frames,'#ba9dff')+trace(car.frames,'#ff8657')+
+        '<path id="cursor" d="M0 10V150" stroke="#fff" stroke-dasharray="4 3"/>'+
+        '<text fill="#bbb" font-size="13" x="30" y="170">0s</text><text fill="#bbb" font-size="13" x="480" y="170" text-anchor="end">'+(laps*.02).toFixed(2)+'s</text>');
+    function scrub(){
+        const tick=num('scrub'),a=telemetry(car.frames,tick),b=telemetry(opp.frames,tick);
+        $('cursor').setAttribute('transform','translate('+(30+456*tick/laps)+' 0)');
+        $('clock').textContent=(tick*.02).toFixed(2)+' s';
+        put('live',metrics([['You · mph',a.mph.toFixed(1)],['Rival · mph',b.mph.toFixed(1)],
+            ['Lead · ft',((Math.min(402.336,a.meters)-Math.min(402.336,b.meters))/.3048).toFixed(1)]]));
+        paint(tick-1);
+    }
+    $('scrub').oninput=e=>{e.stopPropagation();scrub()};
+    scrub();
+}
 $('go').onclick = () => {
+    put('replay','');
     $('go').disabled = true;
     let start = performance.now();
 
@@ -444,6 +499,7 @@ $('go').onclick = () => {
         if (i < Math.max(car.frames.length, opp.frames.length)) frame = requestAnimationFrame(animate);
         else {
             $('go').disabled = false;
+            finishReplay();
             put('result', '<h2>' + (car.time === opp.time ? 'Tie' : car.time < opp.time ? 'You win' : 'Rival wins') + ' · ' + car.time.toFixed(2) + 's vs ' + opp.time.toFixed(2) + 's</h2>')
         }
     }

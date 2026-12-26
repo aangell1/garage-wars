@@ -18,6 +18,14 @@ The simulator integrates acceleration in 20 ms steps. It limits wheel force by g
 
 Select the MX-5 Club and keep the 42,000 budget. Press **Optimize**. Spending 41,800 produces an 11.12-second simulated run with 160 added horsepower, drag tires, stock mass and a 1.25 gearing multiplier. No affordable upgrade on this grid beats it. Race the stock GR86 or move the budget to see which upgrade becomes affordable next.
 
+## Find the decisive split
+
+After a race, drag the replay slider. The cars, speed traces and lead readout use the same recorded trajectory. Compare the first 60 feet with the eighth-mile split to distinguish acceleration off the line from performance later in the run.
+
+Each trace stores cumulative distance every 20 ms. A binary search locates the first sample past each checkpoint and linear interpolation estimates crossing time within that step. Speed comes from successive distance differences. The replay freezes a finished car at the line. The gap column subtracts the rival's time from yours, so negative values indicate a lead.
+
+Interpolated splits help compare runs within a simulation tick. The optimizer and race winner still use whole ticks. A difference in the interpolated times can coexist with a tie in the game.
+
 ## Search strategy
 
 1. Evaluate 21 power levels × 13 mass reductions × 3 tire choices × 11 gear ratios. For equal costs, keep the fastest run.

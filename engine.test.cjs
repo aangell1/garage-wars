@@ -32,3 +32,19 @@ for(const chassis of Object.keys(cars)){
         assert(frames.every((x,i)=>!i||x>frames[i-1]));
     });
 }
+const {crossing,telemetry}=Function(source+';return {crossing,telemetry}')();
+test('interpolation locates the first segment and exact knots',()=>{
+    assert.equal(crossing([1,3,6],.5),.01);
+    assert.equal(crossing([1,3,6],3),.04);
+    assert.equal(crossing([1,3,6],2),.03);
+    assert.throws(()=>crossing([1,3],4),RangeError);
+});
+test('telemetry tracks the finish without extrapolating',()=>{
+    for(const c of Object.keys(cars)){
+        const {frames,time}=run(c,100,150,1,110,true);
+        const finish=crossing(frames,402.336);
+        assert(finish<=time+1e-10 && time-finish<.020001);
+        assert.equal(telemetry(frames,0).mph,0);
+        assert.deepEqual(telemetry(frames,frames.length+100),telemetry(frames,frames.length));
+    }
+});
